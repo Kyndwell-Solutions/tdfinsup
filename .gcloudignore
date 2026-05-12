@@ -1,0 +1,15 @@
+# Files to exclude from Cloud Build upload
+.git
+.gitignore
+.env
+*.pyc
+__pycache__/
+data/uploads/*
+data/exports/*
+data/models/*
+*.egg-info/
+.pytest_cache/
+.DS_Store
+Thumbs.db
+*.log
+secrets/

@@ -1,0 +1,73 @@
+# ── TDFINSUP — Docker Compose ────────────────────────────────────────────────
+version: "3.9"
+
+services:
+  tdfinsup:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tdfinsup-app
+    image: tdfinsup:latest
+    ports:
+      - "8501:8501"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+      - ./secrets:/app/secrets:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - tdfinsup-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8501/_stcore/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  redis:
+    image: redis:7-alpine
+    container_name: tdfinsup-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes --requirepass "${REDIS_PASSWORD:-tdfinsup_redis_2025}"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - tdfinsup-net
+
+  celery-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tdfinsup-celery
+    command: celery -A app.workers.celery_app worker --loglevel=info --concurrency=4
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+      - ./secrets:/app/secrets:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - tdfinsup-net
+    profiles:
+      - full  # Only start with: docker-compose --profile full up
+
+volumes:
+  redis-data:
+    driver: local
+
+networks:
+  tdfinsup-net:
+    driver: bridge
